@@ -1,7 +1,6 @@
-import { getMessengerBookingUrl } from '$lib/messenger';
+import { redirect, type RequestHandler } from '@sveltejs/kit';
 
-export const GET = () =>
-	new Response(null, {
-		status: 308,
-		headers: { location: getMessengerBookingUrl('vi') }
-	});
+// The studio has closed; old booking links land on the closure notice.
+export const GET: RequestHandler = () => {
+	redirect(307, '/vi');
+};

@@ -104,17 +104,12 @@ async function expectAaContrast(locator: Locator, label: string) {
 
 const routes = [
 	{ path: '/en' },
-	{
-		path: '/en/services',
-		supportingText: 'main .text-primary-foreground\\/85',
-		inverseCta: 'main .bg-primary-foreground.text-primary-surface'
-	},
+	{ path: '/en/services' },
 	{
 		path: '/en/reviews',
 		supportingText: 'main .text-primary-foreground\\/80',
 		inverseCta: 'main .bg-primary-foreground.text-primary-surface'
-	},
-	{ path: '/en/contact' }
+	}
 ] as const;
 
 for (const theme of themes) {
@@ -140,9 +135,14 @@ for (const theme of themes) {
 					page.locator('main .text-primary').first(),
 					theme + ' ' + route.path + ' primary text'
 				);
+				const closureNotice = page.getByTestId('closure-notice');
 				await expectAaContrast(
-					page.locator('main .bg-primary-surface.text-primary-foreground').first(),
-					theme + ' ' + route.path + ' filled primary surface'
+					closureNotice.locator('p').first(),
+					theme + ' ' + route.path + ' closure notice'
+				);
+				await expectAaContrast(
+					closureNotice.locator('.text-primary-foreground\\/85'),
+					theme + ' ' + route.path + ' closure disclaimer'
 				);
 
 				if ('supportingText' in route) {
