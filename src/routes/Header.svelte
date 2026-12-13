@@ -1,13 +1,8 @@
-	<script lang="ts">
+<script lang="ts">
 	import { page } from '$app/stores';
 	import { Button } from '$lib/components/ui/button/index.js';
 	import * as Sheet from '$lib/components/ui/sheet/index.js';
-	import {
-		alternateLanguagePath,
-		languageFromPath,
-		localizedPath,
-		type Language
-	} from '$lib/i18n';
+	import { alternateLanguagePath, languageFromPath, localizedPath, type Language } from '$lib/i18n';
 	import Menu from 'lucide-svelte/icons/menu';
 	import Moon from 'svelte-radix/Moon.svelte';
 	import Sun from 'svelte-radix/Sun.svelte';
@@ -17,8 +12,7 @@
 	const navItems = [
 		{ path: '/', label: { vi: 'Trang chủ', en: 'Home' } },
 		{ path: '/services', label: { vi: 'Dịch vụ', en: 'Services' } },
-		{ path: '/reviews', label: { vi: 'Đánh giá', en: 'Reviews' } },
-		{ path: '/contact', label: { vi: 'Liên hệ', en: 'Contact' } }
+		{ path: '/reviews', label: { vi: 'Đánh giá', en: 'Reviews' } }
 	];
 	const languages: Array<{ value: Language; label: string }> = [
 		{ value: 'vi', label: 'Tiếng Việt' },
@@ -47,7 +41,7 @@
 			{#each navItems as item}
 				{@const href = localizedPath(currentLanguage, item.path)}
 				<a
-					href={href}
+					{href}
 					class={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${
 						currentPagePath === item.path
 							? 'bg-secondary text-secondary-foreground'
@@ -63,8 +57,8 @@
 		<div class="flex items-center gap-2">
 			<div
 				class="hidden rounded-md border border-primary/25 bg-background p-1 sm:flex"
-			aria-label="Language"
-		>
+				aria-label="Language"
+			>
 				{#each languages as option}
 					<a
 						href={alternateLanguagePath(currentPath, option.value)}
@@ -130,7 +124,7 @@
 						{#each navItems as item}
 							{@const href = localizedPath(currentLanguage, item.path)}
 							<a
-								href={href}
+								{href}
 								class={`rounded-md px-3 py-3 text-base font-medium transition-colors ${
 									currentPagePath === item.path
 										? 'bg-secondary text-secondary-foreground'

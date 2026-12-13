@@ -1,13 +1,4 @@
-import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-
-const messengerBookingUrls = {
-	vi: 'https://m.me/shelfbeautystudio?text=Cho+m%C3%ACnh+xin+%C4%91%E1%BA%B7t+l%E1%BB%8Bch+t%E1%BA%A1i+Shelf+Beauty+Studio+v%E1%BB%9Bi+%E1%BA%A1.',
-	en: 'https://m.me/shelfbeautystudio?text=Hi%2C+I%E2%80%99d+like+to+book+an+appointment+at+Shelf+Beauty+Studio.'
-} as const;
-
-const directionsUrl =
-	'https://www.google.com/maps/dir/?api=1&destination=shelf+beauty+studio,+Yersin,+Ph%C6%B0%E1%BB%9Dng+10,+Dalat,+Lam+Dong&destination_place_id=ChIJHydiEXkTcTERBlm-4kPGIWk';
 
 const expectSeoUrls = async (
 	page: import('@playwright/test').Page,
@@ -51,127 +42,64 @@ const expectSeoUrls = async (
 	);
 };
 
-test('directions redirects temporarily to Shelf Beauty Studio on Google Maps', async ({
+test('retired booking, contact, and directions routes send visitors to the closure notice', async ({
 	request
 }) => {
-	const response = await request.get('/directions', { maxRedirects: 0 });
+	for (const [path, location] of [
+		['/directions', '/vi'],
+		['/fbmessage', '/vi'],
+		['/contact', '/vi'],
+		['/vi/contact', '/vi'],
+		['/en/contact', '/en']
+	] as const) {
+		const response = await request.get(path, { maxRedirects: 0 });
 
-	expect(response.status()).toBe(302);
-	expect(response.headers().location).toBe(directionsUrl);
-});
-
-test('homepage and contact direction actions open the internal redirect in a new tab', async ({
-	page
-}) => {
-	for (const path of ['/en', '/en/contact']) {
-		await page.goto(path);
-		const link = page.getByRole('link', { name: 'Get directions', exact: true });
-
-		await expect(link).toHaveAttribute('href', '/directions');
-		await expect(link).toHaveAttribute('target', '_blank');
+		expect(response.status(), path).toBe(307);
+		expect(response.headers().location, path).toBe(location);
 	}
-});
 
-test('homepage and contact direction conversion payloads omit navigation callbacks', async ({
-	page
-}) => {
-	for (const path of ['/en', '/en/contact']) {
-		await page.goto(path);
-		await page.evaluate(() => {
-			const calls: unknown[][] = [];
-			Object.assign(window, {
-				__gtagCalls: calls,
-				gtag: (...args: unknown[]) => calls.push(args)
-			});
-		});
-		const link = page.getByRole('link', { name: 'Get directions', exact: true });
-
-		await link.evaluate((element) => {
-			element.addEventListener('click', (event) => event.preventDefault(), { once: true });
-			element.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }));
-		});
-
-		const payload = await page.evaluate(() => {
-			const calls = (window as unknown as { __gtagCalls: unknown[][] }).__gtagCalls;
-			return calls.at(-1)?.[2] as Record<string, unknown>;
-		});
-
-		expect(payload.send_to).toMatch(/\/XeK7CPaZ2YUZEJue89oq$/);
-		expect(payload).not.toHaveProperty('event_callback');
-	}
+	expect((await request.get('/vi/fbmessage', { maxRedirects: 0 })).status()).toBe(404);
+	expect((await request.get('/en/fbmessage', { maxRedirects: 0 })).status()).toBe(404);
 });
 
 test('legacy public page URLs redirect permanently to Vietnamese URLs', async ({ request }) => {
 	const home = await request.get('/', { maxRedirects: 0 });
 	const reviews = await request.get('/reviews', { maxRedirects: 0 });
-	const contact = await request.get('/contact', { maxRedirects: 0 });
 	const services = await request.get('/services', { maxRedirects: 0 });
 
 	expect(home.status()).toBe(308);
 	expect(home.headers().location).toBe('/vi');
 	expect(reviews.status()).toBe(308);
 	expect(reviews.headers().location).toBe('/vi/reviews');
-	expect(contact.status()).toBe(308);
-	expect(contact.headers().location).toBe('/vi/contact');
 	expect(services.status()).toBe(308);
 	expect(services.headers().location).toBe('/vi/services');
 });
 
-test('the legacy Messenger bridge redirects once while localized bridge routes remain absent', async ({
-	request
-}) => {
-	const legacyBridge = await request.get('/fbmessage', { maxRedirects: 0 });
-	const vietnameseBridge = await request.get('/vi/fbmessage', { maxRedirects: 0 });
-	const englishBridge = await request.get('/en/fbmessage', { maxRedirects: 0 });
-
-	expect(legacyBridge.status()).toBe(308);
-	expect(legacyBridge.headers().location).toBe(messengerBookingUrls.vi);
-	expect(vietnameseBridge.status()).toBe(404);
-	expect(englishBridge.status()).toBe(404);
-});
-
-test('localized booking actions and footer expose direct route-language Messenger URLs', async ({
-	page
-}) => {
-	for (const language of ['vi', 'en'] as const) {
-		await page.goto(`/${language}`);
-		await expect(
-			page.getByRole('link', {
-				name: language === 'vi' ? 'Đặt hẹn' : 'Book appointment',
-				exact: true
-			})
-		).toHaveAttribute('href', messengerBookingUrls[language]);
-		await expect(
-			page.getByRole('link', { name: 'Shelf Beauty Studio Facebook Messenger', exact: true })
-		).toHaveAttribute('href', messengerBookingUrls[language]);
-
-		await page.goto(`/${language}/contact`);
-		await expect(
-			page.getByRole('link', {
-				name: language === 'vi' ? 'Nhắn tin đặt lịch' : 'Message to book',
-				exact: true
-			})
-		).toHaveAttribute('href', messengerBookingUrls[language]);
-		await expect(
-			page.getByRole('link', { name: 'Shelf Beauty Studio Facebook Messenger', exact: true })
-		).toHaveAttribute('href', messengerBookingUrls[language]);
-
-		await page.goto(`/${language}/services`);
-		await expect(
-			page.getByRole('link', {
-				name: language === 'vi' ? 'Đặt hẹn với Shelf' : 'Book with Shelf',
-				exact: true
-			})
-		).toHaveAttribute('href', messengerBookingUrls[language]);
+const closureNotices = {
+	vi: {
+		notice:
+			'Shelf Beauty Studio đã ngừng hoạt động vô thời hạn. Ngày mở cửa cuối cùng: 30.11.2026.',
+		disclaimer:
+			'Một cơ sở mới có thể hoạt động tại địa chỉ cũ của Shelf dưới thương hiệu khác. Cơ sở đó không liên quan đến Shelf Beauty Studio.'
+	},
+	en: {
+		notice: 'Shelf Beauty Studio has closed indefinitely. Our last day open was November 30, 2026.',
+		disclaimer:
+			'A new business may operate at our former location under a different brand. It is not affiliated with Shelf Beauty Studio.'
 	}
-});
+} as const;
 
-test('localized pages never generate legacy or localized Messenger bridge links', async ({
+test('every localized page shows the closure notice and offers no booking or contact channel', async ({
 	page
 }) => {
 	for (const language of ['vi', 'en'] as const) {
-		for (const path of ['', '/services', '/reviews', '/contact']) {
+		for (const path of ['', '/services', '/reviews']) {
 			await page.goto(`/${language}${path}`);
+
+			const notice = page.getByTestId('closure-notice');
+			await expect(notice).toContainText(closureNotices[language].notice);
+			await expect(notice).toContainText(closureNotices[language].disclaimer);
+
 			const hrefs = await page
 				.locator('a')
 				.evaluateAll((links) =>
@@ -179,115 +107,45 @@ test('localized pages never generate legacy or localized Messenger bridge links'
 						.map((link) => link.getAttribute('href'))
 						.filter((href): href is string => href !== null)
 				);
-
-			expect(hrefs).not.toContain('/fbmessage');
-			expect(hrefs).not.toContain(`/${language}/fbmessage`);
-		}
-	}
-});
-
-test('localized public page URLs render directly in their URL language', async ({ page }) => {
-	await page.goto('/vi');
-	await expect(page.getByRole('heading', { name: /Chăm sóc sắc đẹp tại Đà Lạt/i })).toBeVisible();
-
-	await page.goto('/en');
-	await expect(page.getByRole('heading', { name: /Beauty care in Da Lat/i })).toBeVisible();
-
-	await page.goto('/vi/reviews');
-	await expect(page.getByRole('heading', { name: /Lời nhắn từ khách của Shelf/i })).toBeVisible();
-
-	await page.goto('/en/reviews');
-	await expect(page.getByRole('heading', { name: /Guest notes/i })).toBeVisible();
-
-	await page.goto('/vi/contact');
-	await expect(page.getByRole('heading', { name: /Ghé Shelf/i })).toBeVisible();
-
-	await page.goto('/en/contact');
-	await expect(page.getByRole('heading', { name: /Visit Shelf/i })).toBeVisible();
-});
-
-test('localized homepage renders actions and status in its route language', async ({ page }) => {
-	await page.goto('/vi');
-
-	await expect(page.getByRole('heading', { name: /Chăm sóc sắc đẹp tại Đà Lạt/i })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Đặt hẹn', exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Tìm đường', exact: true })).toBeVisible();
-	await expect(page.getByText('Trạng thái', { exact: true })).toBeVisible();
-
-	await page.goto('/en');
-
-	await expect(page.getByRole('heading', { name: /Beauty care in Da Lat/i })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Book appointment', exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Get directions', exact: true })).toBeVisible();
-	await expect(page.getByText('Status', { exact: true })).toBeVisible();
-	await expect(page.getByText('Opening hours', { exact: true })).toBeVisible();
-});
-
-test('localized homepages publish the 2026 promotions', async ({ page }) => {
-	await page.goto('/vi');
-
-	const vietnamesePromotions = page.getByRole('region', { name: 'Ưu đãi đến 31.12.2026' });
-	await expect(vietnamesePromotions).toBeVisible();
-	await expect(vietnamesePromotions.getByRole('listitem')).toHaveText([
-		'Giảm 30% Nailbox & phụ kiện có sẵn',
-		'Giảm 10% tất cả các dịch vụ vào Thứ 3 & Thứ 4 hàng tuần, khung giờ 8:30 – 12:00',
-		'Chương trình áp dụng đến hết 31.12.2026'
-	]);
-
-	await page.goto('/en');
-
-	const englishPromotions = page.getByRole('region', {
-		name: 'Offers through December 31, 2026'
-	});
-	await expect(englishPromotions).toBeVisible();
-	await expect(englishPromotions.getByRole('listitem')).toHaveText([
-		'30% off in-stock Nailbox sets and accessories',
-		'10% off all services every Tuesday and Wednesday, 8:30 AM–12:00 PM',
-		'Offers valid through December 31, 2026'
-	]);
-});
-
-test('opening hours mark only Tuesday and Wednesday with the promotion window in both languages', async ({
-	page
-}) => {
-	// Recorded SvelteKit stream shape, with deterministic hours replacing the Google API response.
-	const openingHours = readFileSync(
-		new URL('./fixtures/opening-hours.ndjson', import.meta.url),
-		'utf8'
-	);
-	const weekdays = [
-		['Thứ Hai (Mon)', false],
-		['Thứ Ba (Tue)', true],
-		['Thứ Tư (Wed)', true],
-		['Thứ Năm (Thu)', false],
-		['Thứ Sáu (Fri)', false],
-		['Thứ Bảy (Sat)', false],
-		['Chủ Nhật (Sun)', false]
-	] as const;
-
-	for (const [language, heading] of [
-		['vi', 'Giờ mở cửa'],
-		['en', 'Opening hours']
-	]) {
-		await page.route(`**/${language}/__data.json*`, (route) =>
-			route.fulfill({ contentType: 'text/sveltekit-data', body: openingHours })
-		);
-		await page.goto(`/${language}/services`);
-		await page.getByRole('link', { name: 'Shelf Beauty Studio home', exact: true }).click();
-
-		const hours = page.locator('section').filter({
-			has: page.getByRole('heading', { name: heading, exact: true })
-		});
-		for (const [weekday, hasPromotion] of weekdays) {
-			const day = hours.getByText(weekday, { exact: true }).locator('..');
-			await expect(day).toBeVisible();
-			if (hasPromotion) {
-				await expect(day.getByText(/10%/)).toContainText(/8:30.*12:00/);
-			} else {
-				await expect(day.getByText(/10%/)).toHaveCount(0);
+			for (const href of hrefs) {
+				expect(href, `${language}${path}`).not.toMatch(
+					/m\.me|facebook\.com|tel:|\/directions|\/fbmessage|\/contact/
+				);
 			}
 		}
 	}
+});
+
+test('localized homepages announce the closure without booking actions, hours, or promotions', async ({
+	page
+}) => {
+	await page.goto('/vi');
+
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Cảm ơn bạn đã đồng hành cùng Shelf.' })
+	).toBeVisible();
+	await expect(page.getByText('Shelf không còn nhận đặt lịch.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Đặt hẹn', exact: true })).toHaveCount(0);
+	await expect(page.getByText('Giờ mở cửa', { exact: true })).toHaveCount(0);
+	await expect(page.getByText(/Ưu đãi/)).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Xem bảng dịch vụ cũ' })).toHaveAttribute(
+		'href',
+		'/vi/services'
+	);
+
+	await page.goto('/en');
+
+	await expect(
+		page.getByRole('heading', { level: 1, name: 'Thank you for being part of Shelf.' })
+	).toBeVisible();
+	await expect(page.getByText('Shelf no longer takes bookings.')).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Book appointment', exact: true })).toHaveCount(0);
+	await expect(page.getByText('Opening hours', { exact: true })).toHaveCount(0);
+	await expect(page.getByText(/Offers through/)).toHaveCount(0);
+	await expect(page.getByRole('link', { name: 'Read guest notes' })).toHaveAttribute(
+		'href',
+		'/en/reviews'
+	);
 });
 
 test('localized reviews render route-language content and Google reviews action', async ({
@@ -305,102 +163,26 @@ test('localized reviews render route-language content and Google reviews action'
 	).toBeVisible();
 });
 
-test('localized contact renders visit details, map, social links, and directions', async ({
+test('localized service menu is kept as a priced archive without booking actions', async ({
 	page
 }) => {
-	await page.setViewportSize({ width: 375, height: 812 });
-	await page.goto('/vi/contact');
-
-	await expect(page.getByRole('heading', { name: /Ghé Shelf/i })).toBeVisible();
-	await expect(page.getByText('35 Yersin, phường 10, Đà Lạt, Lâm Đồng')).toBeVisible();
-	await expect(page.getByText('Điện thoại', { exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: '0969 016 106', exact: true })).toHaveAttribute(
-		'href',
-		'tel:+84969016106'
-	);
-	await page.locator('html').evaluate((html) => html.classList.add('dark'));
-	const phoneLink = page.getByRole('link', { name: '0969 016 106', exact: true });
-	const phoneColors = await phoneLink.evaluate((link) => {
-		const card = link.closest('.surface-panel');
-		if (!card) throw new Error('Phone link card was not found');
-
-		const parseRgb = (color: string) =>
-			color
-				.match(/\d+(?:\.\d+)?/g)
-				?.slice(0, 3)
-				.map(Number) ?? [];
-		const relativeLuminance = (color: string) => {
-			const [red, green, blue] = parseRgb(color).map((channel) => {
-				const normalized = channel / 255;
-				return normalized <= 0.04045 ? normalized / 12.92 : ((normalized + 0.055) / 1.055) ** 2.4;
-			});
-
-			return 0.2126 * red + 0.7152 * green + 0.0722 * blue;
-		};
-		const foreground = getComputedStyle(link).color;
-		const background = getComputedStyle(card).backgroundColor;
-		const foregroundLuminance = relativeLuminance(foreground);
-		const backgroundLuminance = relativeLuminance(background);
-
-		return {
-			foreground,
-			background,
-			contrast:
-				(Math.max(foregroundLuminance, backgroundLuminance) + 0.05) /
-				(Math.min(foregroundLuminance, backgroundLuminance) + 0.05)
-		};
-	});
-
-	expect(
-		phoneColors.contrast,
-		`${phoneColors.foreground} on ${phoneColors.background}`
-	).toBeGreaterThanOrEqual(4.5);
-	expect(await phoneLink.evaluate((link) => getComputedStyle(link).textDecorationLine)).toContain(
-		'underline'
-	);
-	await expect(page.getByTitle('Bản đồ vị trí Shelf Beauty Studio')).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Tìm đường', exact: true })).toBeVisible();
-	expect(
-		await page.evaluate(
-			() => document.documentElement.scrollWidth > document.documentElement.clientWidth
-		)
-	).toBe(false);
-
-	await page.goto('/en/contact');
-
-	await expect(page.getByRole('heading', { name: /Visit Shelf/i })).toBeVisible();
-	await expect(page.getByText('Phone', { exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: '0969 016 106', exact: true })).toHaveAttribute(
-		'href',
-		'tel:+84969016106'
-	);
-	await expect(page.getByRole('link', { name: 'Get directions', exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Facebook, shelfbeautystudio' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Instagram, shelfbeautystudio' })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'TikTok, shelfbeautystudio' })).toBeVisible();
-	expect(
-		await page.evaluate(
-			() => document.documentElement.scrollWidth > document.documentElement.clientWidth
-		)
-	).toBe(false);
-});
-
-test('localized service menu renders prices and booking actions', async ({ page }) => {
 	await page.goto('/vi/services');
 
-	await expect(page.getByRole('heading', { name: 'Dịch vụ và bảng giá' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Bảng dịch vụ cũ' })).toBeVisible();
 	const vietnameseGeneralNails = page.getByRole('region', { name: 'Nail cơ bản' });
 	await expect(vietnameseGeneralNails).toBeVisible();
 	await expect(vietnameseGeneralNails.getByText('100.000₫ / bộ', { exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Đặt hẹn với Shelf' })).toBeVisible();
+	await expect(page.getByText('Shelf không còn nhận đặt lịch.', { exact: false })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Đặt hẹn với Shelf' })).toHaveCount(0);
 
 	await page.goto('/en/services');
 
-	await expect(page.getByRole('heading', { name: 'Services and prices' })).toBeVisible();
+	await expect(page.getByRole('heading', { name: 'Past service menu' })).toBeVisible();
 	const englishGeneralNails = page.getByRole('region', { name: 'General nail services' });
 	await expect(englishGeneralNails).toBeVisible();
 	await expect(englishGeneralNails.getByText('100,000₫ / set', { exact: true })).toBeVisible();
-	await expect(page.getByRole('link', { name: 'Book with Shelf' })).toBeVisible();
+	await expect(page.getByRole('link', { name: 'Book with Shelf' })).toHaveCount(0);
+	await expect(page.locator('script[type="application/ld+json"]')).toHaveCount(0);
 });
 
 test('service menu stays within a mobile viewport while category links remain scrollable', async ({
@@ -439,16 +221,13 @@ test('language switcher and navigation use real localized links', async ({ page 
 		'href',
 		'/vi/services'
 	);
-	await expect(page.getByRole('link', { name: 'Liên hệ', exact: true })).toHaveAttribute(
-		'href',
-		'/vi/contact'
-	);
+	await expect(page.getByRole('link', { name: 'Liên hệ', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'English' }).first()).toHaveAttribute(
 		'href',
 		'/en/reviews'
 	);
 
-	await page.goto('/en/contact');
+	await page.goto('/en/services');
 
 	await expect(page.locator('html')).toHaveAttribute('lang', 'en');
 	await expect(page.getByRole('link', { name: 'Home', exact: true })).toHaveAttribute(
@@ -463,13 +242,10 @@ test('language switcher and navigation use real localized links', async ({ page 
 		'href',
 		'/en/services'
 	);
-	await expect(page.getByRole('link', { name: 'Contact', exact: true })).toHaveAttribute(
-		'href',
-		'/en/contact'
-	);
+	await expect(page.getByRole('link', { name: 'Contact', exact: true })).toHaveCount(0);
 	await expect(page.getByRole('link', { name: 'Tiếng Việt' }).first()).toHaveAttribute(
 		'href',
-		'/vi/contact'
+		'/vi/services'
 	);
 });
 
@@ -480,8 +256,8 @@ test('localized pages render self-canonical SEO metadata and hreflang alternates
 	await expectSeoUrls(
 		page,
 		'/vi',
-		'Shelf Beauty Studio, chăm sóc sắc đẹp tại Đà Lạt',
-		'Shelf Beauty Studio tại Đà Lạt. Đặt lịch làm nail, xem giờ mở cửa, đọc đánh giá, và tìm đường đến studio.',
+		'Shelf Beauty Studio đã ngừng hoạt động',
+		'Shelf Beauty Studio tại Đà Lạt đã ngừng hoạt động vô thời hạn. Ngày mở cửa cuối cùng là 30.11.2026.',
 		'https://www.shelf.beauty/og/home.jpg'
 	);
 
@@ -489,8 +265,8 @@ test('localized pages render self-canonical SEO metadata and hreflang alternates
 	await expectSeoUrls(
 		page,
 		'/en',
-		'Shelf Beauty Studio, Da Lat beauty care',
-		'Shelf Beauty Studio in Da Lat. Book nail and beauty care, check opening hours, read guest notes, and get directions.',
+		'Shelf Beauty Studio has closed',
+		'Shelf Beauty Studio in Da Lat has closed indefinitely. Our last day open was November 30, 2026.',
 		'https://www.shelf.beauty/og/home.jpg'
 	);
 
@@ -512,30 +288,12 @@ test('localized pages render self-canonical SEO metadata and hreflang alternates
 		'https://www.shelf.beauty/og/reviews.jpg'
 	);
 
-	await page.goto('/vi/contact');
-	await expectSeoUrls(
-		page,
-		'/vi/contact',
-		'Ghé Shelf Beauty Studio tại Đà Lạt',
-		'Tìm Shelf Beauty Studio tại 35 Yersin, phường 10, Đà Lạt. Tìm đường, nhắn tin đặt lịch, và theo dõi Shelf trên mạng xã hội.',
-		'https://www.shelf.beauty/og/contact.jpg'
-	);
-
-	await page.goto('/en/contact');
-	await expectSeoUrls(
-		page,
-		'/en/contact',
-		'Visit Shelf Beauty Studio in Da Lat',
-		'Find Shelf Beauty Studio at 35 Yersin, phường 10, Da Lat. Get directions, message to book, and follow Shelf on social media.',
-		'https://www.shelf.beauty/og/contact.jpg'
-	);
-
 	await page.goto('/vi/services');
 	await expectSeoUrls(
 		page,
 		'/vi/services',
-		'Bảng giá dịch vụ nail và làm đẹp tại Đà Lạt | Shelf',
-		'Xem dịch vụ và bảng giá nail, nối mi, chăm sóc da, gội đầu tại Shelf Beauty Studio, Đà Lạt.',
+		'Bảng dịch vụ cũ của Shelf Beauty Studio (đã ngừng hoạt động)',
+		'Bảng dịch vụ và giá cuối cùng của Shelf Beauty Studio tại Đà Lạt, được lưu lại sau khi studio ngừng hoạt động ngày 30.11.2026.',
 		'https://www.shelf.beauty/og/home.jpg'
 	);
 
@@ -543,8 +301,8 @@ test('localized pages render self-canonical SEO metadata and hreflang alternates
 	await expectSeoUrls(
 		page,
 		'/en/services',
-		'Nail and beauty service prices in Da Lat | Shelf',
-		'Explore nail, eyelash, skin care, and shampoo services and prices at Shelf Beauty Studio in Da Lat.',
+		'Past service menu of Shelf Beauty Studio (closed)',
+		'The final service menu and prices of Shelf Beauty Studio in Da Lat, kept after the studio closed on November 30, 2026.',
 		'https://www.shelf.beauty/og/home.jpg'
 	);
 });
@@ -646,7 +404,7 @@ test('both header placements reserve a 48 by 48 logo box', async ({ page }) => {
 test('landscape page logos expose intrinsic dimensions and render at two to one', async ({
 	page
 }) => {
-	for (const path of ['/vi', '/vi/reviews', '/vi/contact']) {
+	for (const path of ['/vi', '/vi/reviews']) {
 		await page.goto(path);
 		const logo = page.getByRole('img', { name: 'Shelf Beauty Studio', exact: true });
 		await expect(logo).toHaveAttribute('width', '1000');
@@ -664,7 +422,7 @@ test('affected mobile routes stay at or below 0.05 CLS across fresh navigations'
 	browser
 }) => {
 	test.setTimeout(120_000);
-	for (const path of ['/vi', '/vi/reviews', '/vi/contact', '/vi/services']) {
+	for (const path of ['/vi', '/vi/reviews', '/vi/services']) {
 		for (let run = 0; run < 3; run += 1) {
 			const context = await browser.newContext({
 				viewport: { width: 390, height: 844 }

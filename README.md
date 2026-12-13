@@ -25,16 +25,15 @@ npm run dev
 npm run dev -- --open
 ```
 
-## Homepage promotions
+## Closure notice
 
-The `/vi` and `/en` homepages advertise these offers through December 31, 2026, inclusive:
+Shelf Beauty Studio closed indefinitely; its last day open was November 30, 2026. The site is now a read-only archive:
 
-- 30% off in-stock Nailbox sets and accessories.
-- 10% off all services every Tuesday and Wednesday, 8:30 AM–12:00 PM.
-
-Tuesday and Wednesday rows in the opening-hours list also show the 10% promotion and its time window. Regular opening and closing times remain separate and come from Google Business Profile.
-
-Both translations live in `src/routes/[lang=lang]/+page.svelte`. The campaign copy is static; update or remove it after December 31, 2026.
+- Every page shows a bilingual closure banner from `src/routes/+layout.svelte`. The banner includes a disclaimer that any new business at the former address is not affiliated with Shelf.
+- The `/vi` and `/en` homepages are thank-you notices with no booking, hours, or promotions.
+- `/[lang]/services` is kept as the past service menu, with no booking action or offer JSON-LD.
+- `/[lang]/reviews` is unchanged.
+- `/contact`, `/[lang]/contact`, `/directions`, and `/fbmessage` temporarily redirect (307) to the closure notice.
 
 ## Building
 

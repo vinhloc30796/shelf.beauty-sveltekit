@@ -43,7 +43,7 @@ const pages = [
 		output: 'home.jpg',
 		position: 'south',
 		titleLines: ['Shelf Beauty', 'Studio'],
-		subtitleLines: ['Nail and beauty care', 'in Da Lat']
+		subtitleLines: ['Đã ngừng hoạt động', 'Ngày cuối: 30.11.2026']
 	},
 	{
 		source: 'src/lib/images/operations/9.jpg',
@@ -51,13 +51,6 @@ const pages = [
 		position: 'center',
 		titleLines: ['Khách nói gì', 'về Shelf'],
 		subtitleLines: ['Cảm nhận thật từ', 'khách ghé studio']
-	},
-	{
-		source: 'src/lib/images/operations/3.jpg',
-		output: 'contact.jpg',
-		position: 'north',
-		titleLines: ['Ghé Shelf tại', 'Đà Lạt'],
-		subtitleLines: ['35 Yersin, phường 10']
 	}
 ];
 

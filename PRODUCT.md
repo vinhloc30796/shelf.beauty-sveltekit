@@ -10,7 +10,7 @@ Shelf Beauty Studio serves two overlapping groups: Đà Lạt visitors who need 
 
 ## Product Purpose
 
-The site introduces Shelf as a warm, meticulous beauty studio in Đà Lạt, then helps visitors book an appointment or find the studio with minimal friction. Success means guests understand the atmosphere, trust the service quality, and can act from any route.
+The studio closed indefinitely after its last day open on November 30, 2026. The site is now an archive: it tells visitors Shelf has closed and thanks its guests. It keeps the past service menu and guest reviews, and makes clear that any new business at the former address is not affiliated with Shelf. Booking, directions, and contact channels are retired.
 
 ## Brand Personality
 

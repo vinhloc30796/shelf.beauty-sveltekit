@@ -1,8 +1,6 @@
-export type ConversionAction = 'booking' | 'directions' | 'reviews';
+export type ConversionAction = 'reviews';
 
 const conversionLabels: Record<ConversionAction, string> = {
-	booking: 'mpO0CJ_Jg54ZEJue89oq',
-	directions: 'XeK7CPaZ2YUZEJue89oq',
 	reviews: 'Ww1qCPSC5bMZEJue89oq'
 };
 

@@ -2,50 +2,40 @@
 	import { page } from '$app/stores';
 	import SeoHead from '$lib/components/SeoHead.svelte';
 	import { type Language } from '$lib/i18n';
-	import { getMessengerBookingUrl } from '$lib/messenger';
 	import menuImage from '$lib/images/operations/8.jpg?enhanced';
 	import { formatMenuPrice, serviceMenu } from '$lib/menu/menu';
-	import { buildServiceMenuJsonLd } from '$lib/menu/seo';
-	import { buildJsonLdScript, socialImages } from '$lib/seo';
-	import Calendar from 'lucide-svelte/icons/calendar';
+	import { socialImages } from '$lib/seo';
 	import Sparkles from 'lucide-svelte/icons/sparkles';
 
 	const copy = {
 		vi: {
-			title: 'Dịch vụ và bảng giá',
-			seoTitle: 'Bảng giá dịch vụ nail và làm đẹp tại Đà Lạt | Shelf',
+			title: 'Bảng dịch vụ cũ',
+			seoTitle: 'Bảng dịch vụ cũ của Shelf Beauty Studio (đã ngừng hoạt động)',
 			seoDescription:
-				'Xem dịch vụ và bảng giá nail, nối mi, chăm sóc da, gội đầu tại Shelf Beauty Studio, Đà Lạt.',
+				'Bảng dịch vụ và giá cuối cùng của Shelf Beauty Studio tại Đà Lạt, được lưu lại sau khi studio ngừng hoạt động ngày 30.11.2026.',
 			intro:
-				'Từ chăm sóc móng tỉ mỉ đến nối mi, chăm sóc da và gội đầu thư giãn, chọn dịch vụ phù hợp cho lần ghé Shelf tiếp theo.',
-			note: 'Giá cuối cùng có thể thay đổi theo độ dài, mẫu thiết kế và tình trạng thực tế. Tụi mình sẽ xác nhận trước khi làm.',
+				'Đây là bảng dịch vụ và giá cuối cùng của Shelf trước khi ngừng hoạt động ngày 30.11.2026, được giữ lại để lưu niệm.',
+			note: 'Shelf không còn nhận đặt lịch. Giá bên dưới chỉ mang tính tham khảo.',
 			categories: 'Xem nhanh theo dịch vụ',
 			includes: 'Bao gồm',
-			book: 'Đặt hẹn với Shelf',
-			bookBody: 'Gửi mẫu hoặc dịch vụ bạn quan tâm để tụi mình tư vấn và giữ lịch.',
 			heroAlt: 'Bảng mẫu nail và không gian xanh phía trước Shelf Beauty Studio'
 		},
 		en: {
-			title: 'Services and prices',
-			seoTitle: 'Nail and beauty service prices in Da Lat | Shelf',
+			title: 'Past service menu',
+			seoTitle: 'Past service menu of Shelf Beauty Studio (closed)',
 			seoDescription:
-				'Explore nail, eyelash, skin care, and shampoo services and prices at Shelf Beauty Studio in Da Lat.',
+				'The final service menu and prices of Shelf Beauty Studio in Da Lat, kept after the studio closed on November 30, 2026.',
 			intro:
-				'From careful nail work to eyelashes, skin care, and relaxing shampoo services, find the right treatment for your next visit to Shelf.',
-			note: 'Final prices may vary with length, design complexity, and current condition. We will confirm the price before starting.',
+				'This is the final service menu and price list from Shelf before it closed on November 30, 2026, kept here as a keepsake.',
+			note: 'Shelf no longer takes bookings. Prices below are for reference only.',
 			categories: 'Browse by service',
 			includes: 'Includes',
-			book: 'Book with Shelf',
-			bookBody:
-				'Send us a reference or the service you want so we can advise you and reserve a time.',
 			heroAlt: 'Nail sample display and greenery outside Shelf Beauty Studio'
 		}
 	} satisfies Record<Language, Record<string, string>>;
 
 	$: currentLanguage = $page.params.lang as Language;
 	$: text = copy[currentLanguage];
-	$: bookingUrl = getMessengerBookingUrl(currentLanguage);
-	$: serviceMenuJsonLd = buildServiceMenuJsonLd(serviceMenu, currentLanguage);
 </script>
 
 <SeoHead
@@ -54,10 +44,6 @@
 	path={`/${currentLanguage}/services`}
 	image={socialImages.home}
 />
-<svelte:head>
-	<!-- eslint-disable-next-line svelte/no-at-html-tags -- JSON-LD is escaped by buildJsonLdScript -->
-	{@html buildJsonLdScript(serviceMenuJsonLd)}
-</svelte:head>
 
 <section
 	class="container-shell grid gap-8 py-10 lg:grid-cols-[1.05fr_0.95fr] lg:items-center lg:py-16"
@@ -157,23 +143,3 @@
 		{/each}
 	</div>
 </div>
-
-<section class="container-shell pb-14 lg:pb-20">
-	<div
-		class="mx-auto flex max-w-5xl flex-col gap-5 rounded-2xl bg-primary-surface p-6 text-primary-foreground sm:flex-row sm:items-center sm:justify-between sm:p-8"
-	>
-		<div>
-			<h2 class="text-2xl font-semibold tracking-tight">{text.book}</h2>
-			<p class="mt-2 max-w-2xl leading-7 text-primary-foreground/85">{text.bookBody}</p>
-		</div>
-		<a
-			href={bookingUrl}
-			target="_blank"
-			referrerpolicy="origin"
-			class="inline-flex min-h-12 shrink-0 items-center justify-center rounded-md bg-primary-foreground px-5 py-3 text-sm font-semibold text-primary-surface transition-colors hover:bg-primary-foreground/90"
-		>
-			<Calendar class="mr-2 h-5 w-5" aria-hidden="true" />
-			{text.book}
-		</a>
-	</div>
-</section>
