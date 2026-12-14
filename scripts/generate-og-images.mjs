@@ -42,8 +42,13 @@ const pages = [
 		source: 'src/lib/images/operations/4.jpg',
 		output: 'home.jpg',
 		position: 'south',
-		titleLines: ['Shelf Beauty', 'Studio'],
-		subtitleLines: ['Đã ngừng hoạt động', 'Ngày cuối: 30.11.2026']
+		softBlend: true,
+		titleLines: ['SHELF ĐÃ', 'NGƯNG HOẠT ĐỘNG'],
+		subtitleLines: ['Ngày mở cửa cuối cùng: 30.11.2026'],
+		disclaimerLines: [
+			'Cơ sở mới tại địa chỉ cũ (nếu có)',
+			'không liên quan đến Shelf Beauty Studio.'
+		]
 	},
 	{
 		source: 'src/lib/images/operations/9.jpg',
@@ -80,6 +85,33 @@ const renderTextLines = (
 				)}</text>`
 		)
 		.join('');
+
+// The closure card uses a soft image wash; the reviews card keeps its existing layout.
+const homeOverlaySvg = (page) =>
+	Buffer.from(`
+		<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
+			<defs>
+				<linearGradient id="cream-wash" x1="0%" y1="0%" x2="100%" y2="0%">
+					<stop offset="0%" stop-color="${colors.cream}" stop-opacity="0.99"/>
+					<stop offset="38%" stop-color="${colors.cream}" stop-opacity="0.96"/>
+					<stop offset="55%" stop-color="${colors.softCream}" stop-opacity="0.84"/>
+					<stop offset="75%" stop-color="${colors.softCream}" stop-opacity="0.23"/>
+					<stop offset="100%" stop-color="${colors.softCream}" stop-opacity="0.02"/>
+				</linearGradient>
+			</defs>
+			<rect width="${width}" height="${height}" fill="url(#cream-wash)"/>
+			<circle cx="395" cy="78" r="145" fill="${colors.rust}" opacity="0.055"/>
+			<line x1="58" y1="230" x2="220" y2="230" stroke="${colors.turquoise}" stroke-width="5" stroke-linecap="round"/>
+			<g font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif">
+				${renderTextLines(page.titleLines, 58, 315, { size: 52, lineHeight: 61, weight: 800 }, colors.ink)}
+				${renderTextLines(page.subtitleLines, 58, 451, { size: 25, lineHeight: 32, weight: 700 }, colors.rust)}
+				<rect x="55" y="507" width="710" height="96" rx="16" fill="${colors.softCream}" opacity="0.94"/>
+				<rect x="55" y="507" width="710" height="96" rx="16" fill="none" stroke="${colors.rust}" stroke-opacity="0.17"/>
+				<rect x="76" y="526" width="4" height="59" rx="2" fill="${colors.rust}"/>
+				${renderTextLines(page.disclaimerLines, 96, 546, { size: 21, lineHeight: 29, weight: 600 }, colors.ink)}
+			</g>
+		</svg>
+	`);
 
 const overlaySvg = (page) => {
 	const contentX = 58;
@@ -120,11 +152,12 @@ for (const page of pages) {
 		.resize({ width: logo.width, withoutEnlargement: true })
 		.png()
 		.toBuffer();
+	const pagePhotoWidth = page.softBlend ? width : photoWidth;
 	const photo = await sharp(input)
-		.resize(photoWidth, height, { fit: 'cover', position: page.position })
+		.resize(pagePhotoWidth, height, { fit: 'cover', position: page.position })
 		.jpeg({ quality: 94, mozjpeg: true })
 		.toBuffer();
-	const overlay = overlaySvg(page);
+	const overlay = page.softBlend ? homeOverlaySvg(page) : overlaySvg(page);
 
 	await sharp({
 		create: {
@@ -135,7 +168,7 @@ for (const page of pages) {
 		}
 	})
 		.composite([
-			{ input: photo, top: 0, left: photoX },
+			{ input: photo, top: 0, left: page.softBlend ? 0 : photoX },
 			{ input: overlay, top: 0, left: 0 },
 			{ input: logoImage, top: logo.y, left: logo.x }
 		])
