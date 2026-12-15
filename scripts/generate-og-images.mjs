@@ -136,7 +136,7 @@ const homeOverlaySvg = (page) =>
 	Buffer.from(`
 		<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
 			<defs>
-				<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="430" y1="0" x2="845" y2="0">
+				<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="430" y1="0" x2="905" y2="0">
 					<stop offset="0" stop-color="${closurePaper}"/>
 					<stop offset=".26" stop-color="${closurePaper}" stop-opacity=".94"/>
 					<stop offset=".52" stop-color="${closurePaper}" stop-opacity=".67"/>
