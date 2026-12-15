@@ -109,7 +109,7 @@ const homeOverlaySvg = (page) =>
 				<text x="70" y="440" font-size="27">Vô thời hạn · Ngày cuối: <tspan font-weight="700">30.11.2026</tspan></text>
 				<rect x="70" y="530" width="935" height="59" rx="8" fill="#FFF3E4" fill-opacity=".94"/>
 				<rect x="70" y="530" width="5" height="59" fill="${colors.rust}"/>
-				<text x="98" y="567" font-size="22" font-weight="700">${escapeXml(page.disclaimer)}</text>
+				<text x="98" y="566" font-size="20" font-weight="700">${escapeXml(page.disclaimer)}</text>
 			</g>
 		</svg>
 	`);
