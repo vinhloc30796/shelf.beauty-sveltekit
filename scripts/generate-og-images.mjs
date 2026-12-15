@@ -87,6 +87,50 @@ const renderTextLines = (
 const closurePaper = '#F6EBDD';
 const closureInk = '#51291C';
 const closurePhotoX = 420;
+const footer = { x: 70, y: 530, width: 935, height: 59, padding: 28 };
+
+// Measure actual rendered glyphs, not estimated font metrics. Font fallback varies
+// between local and deployment environments, so size the raster to its safe area.
+const renderFooterText = async (value) => {
+	const svg = Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="2400" height="100"><text x="16" y="60" font-family="Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif" font-size="22" font-weight="700" fill="${closureInk}">${escapeXml(value)}</text></svg>`);
+	const { data, info } = await sharp(svg).ensureAlpha().raw().toBuffer({ resolveWithObject: true });
+
+	let left = info.width;
+	let right = -1;
+	let top = info.height;
+	let bottom = -1;
+	for (let y = 0; y < info.height; y++) {
+		for (let x = 0; x < info.width; x++) {
+			if (!data[(y * info.width + x) * info.channels + 3]) continue;
+			left = Math.min(left, x);
+			right = Math.max(right, x);
+			top = Math.min(top, y);
+			bottom = Math.max(bottom, y);
+		}
+	}
+	if (right < left || left === 0 || top === 0 || right === info.width - 1 || bottom === info.height - 1) {
+		throw new Error('Closure footer text empty or clipped');
+	}
+
+	const maxWidth = footer.width - 2 * footer.padding;
+	const maxHeight = footer.height - 20;
+	const rendered = await sharp(data, {
+		raw: { width: info.width, height: info.height, channels: info.channels }
+	})
+		.extract({ left, top, width: right - left + 1, height: bottom - top + 1 })
+		.resize({ width: maxWidth, height: maxHeight, fit: 'inside', withoutEnlargement: true })
+		.png()
+		.toBuffer({ resolveWithObject: true });
+
+	if (rendered.info.width > maxWidth || rendered.info.height > maxHeight) {
+		throw new Error('Closure footer text exceeds its safe area');
+	}
+	return {
+		input: rendered.data,
+		left: footer.x + footer.padding,
+		top: footer.y + Math.floor((footer.height - rendered.info.height) / 2)
+	};
+};
 
 const homeOverlaySvg = (page) =>
 	Buffer.from(`
@@ -107,9 +151,8 @@ const homeOverlaySvg = (page) =>
 					${renderTextLines(page.titleLines, 70, 274, { size: 74, lineHeight: 80, weight: 400 }, closureInk)}
 				</g>
 				<text x="70" y="440" font-size="27">Vô thời hạn · Ngày cuối: <tspan font-weight="700">30.11.2026</tspan></text>
-				<rect x="70" y="530" width="935" height="59" rx="8" fill="#FFF3E4" fill-opacity=".94"/>
-				<rect x="70" y="530" width="5" height="59" fill="${colors.rust}"/>
-				<text x="98" y="566" font-size="20" font-weight="700">${escapeXml(page.disclaimer)}</text>
+				<rect x="${footer.x}" y="${footer.y}" width="${footer.width}" height="${footer.height}" rx="8" fill="#FFF3E4" fill-opacity=".94"/>
+				<rect x="${footer.x}" y="${footer.y}" width="5" height="${footer.height}" fill="${colors.rust}"/>
 			</g>
 		</svg>
 	`);
@@ -160,6 +203,7 @@ for (const page of pages) {
 		.jpeg({ quality: 94, mozjpeg: true })
 		.toBuffer();
 	const overlay = page.softBlend ? homeOverlaySvg(page) : overlaySvg(page);
+	const footerLayers = page.softBlend ? [await renderFooterText(page.disclaimer)] : [];
 
 	await sharp({
 		create: {
@@ -172,6 +216,7 @@ for (const page of pages) {
 		.composite([
 			{ input: photo, top: 0, left: pagePhotoX },
 			{ input: overlay, top: 0, left: 0 },
+			...footerLayers,
 			{ input: logoImage, top: page.softBlend ? 30 : logo.y, left: page.softBlend ? 70 : logo.x }
 		])
 		.jpeg({ quality: 88, mozjpeg: true })
