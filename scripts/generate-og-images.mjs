@@ -43,12 +43,8 @@ const pages = [
 		output: 'home.jpg',
 		position: 'south',
 		softBlend: true,
-		titleLines: ['SHELF ĐÃ', 'NGƯNG HOẠT ĐỘNG'],
-		subtitleLines: ['Ngày mở cửa cuối cùng: 30.11.2026'],
-		disclaimerLines: [
-			'Cơ sở mới tại địa chỉ cũ (nếu có)',
-			'không liên quan đến Shelf Beauty Studio.'
-		]
+		titleLines: ['SHELF ĐÃ NGỪNG', 'HOẠT ĐỘNG'],
+		disclaimer: 'Cơ sở mới tại địa chỉ cũ (nếu có) không liên quan đến Shelf Beauty Studio.'
 	},
 	{
 		source: 'src/lib/images/operations/9.jpg',
@@ -86,29 +82,34 @@ const renderTextLines = (
 		)
 		.join('');
 
-// The closure card uses a soft image wash; the reviews card keeps its existing layout.
+// Match the editorial soft-blend concept: opaque parchment at left,
+// a localized fade, and untouched photography at right.
+const closurePaper = '#F6EBDD';
+const closureInk = '#51291C';
+const closurePhotoX = 420;
+
 const homeOverlaySvg = (page) =>
 	Buffer.from(`
 		<svg width="${width}" height="${height}" viewBox="0 0 ${width} ${height}" xmlns="http://www.w3.org/2000/svg">
 			<defs>
-				<linearGradient id="cream-wash" x1="0%" y1="0%" x2="100%" y2="0%">
-					<stop offset="0%" stop-color="${colors.cream}" stop-opacity="0.99"/>
-					<stop offset="38%" stop-color="${colors.cream}" stop-opacity="0.96"/>
-					<stop offset="55%" stop-color="${colors.softCream}" stop-opacity="0.84"/>
-					<stop offset="75%" stop-color="${colors.softCream}" stop-opacity="0.23"/>
-					<stop offset="100%" stop-color="${colors.softCream}" stop-opacity="0.02"/>
+				<linearGradient id="fade" gradientUnits="userSpaceOnUse" x1="430" y1="0" x2="845" y2="0">
+					<stop offset="0" stop-color="${closurePaper}"/>
+					<stop offset=".26" stop-color="${closurePaper}" stop-opacity=".94"/>
+					<stop offset=".52" stop-color="${closurePaper}" stop-opacity=".67"/>
+					<stop offset=".77" stop-color="${closurePaper}" stop-opacity=".23"/>
+					<stop offset="1" stop-color="${closurePaper}" stop-opacity="0"/>
 				</linearGradient>
 			</defs>
-			<rect width="${width}" height="${height}" fill="url(#cream-wash)"/>
-			<circle cx="395" cy="78" r="145" fill="${colors.rust}" opacity="0.055"/>
-			<line x1="58" y1="230" x2="220" y2="230" stroke="${colors.turquoise}" stroke-width="5" stroke-linecap="round"/>
-			<g font-family="Arial, Helvetica, 'DejaVu Sans', sans-serif">
-				${renderTextLines(page.titleLines, 58, 315, { size: 52, lineHeight: 61, weight: 800 }, colors.ink)}
-				${renderTextLines(page.subtitleLines, 58, 451, { size: 25, lineHeight: 32, weight: 700 }, colors.rust)}
-				<rect x="55" y="507" width="710" height="96" rx="16" fill="${colors.softCream}" opacity="0.94"/>
-				<rect x="55" y="507" width="710" height="96" rx="16" fill="none" stroke="${colors.rust}" stroke-opacity="0.17"/>
-				<rect x="76" y="526" width="4" height="59" rx="2" fill="${colors.rust}"/>
-				${renderTextLines(page.disclaimerLines, 96, 546, { size: 21, lineHeight: 29, weight: 600 }, colors.ink)}
+			<rect width="${width}" height="${height}" fill="url(#fade)"/>
+			<g fill="${closureInk}" font-family="Arial, 'Liberation Sans', 'DejaVu Sans', sans-serif">
+				<text x="70" y="188" font-size="19" font-weight="700" letter-spacing="4" fill="#A15E3C">THÔNG BÁO CHÍNH THỨC</text>
+				<g font-family="'Liberation Serif', Georgia, 'Times New Roman', 'DejaVu Serif', serif">
+					${renderTextLines(page.titleLines, 70, 274, { size: 74, lineHeight: 80, weight: 400 }, closureInk)}
+				</g>
+				<text x="70" y="440" font-size="27">Vô thời hạn · Ngày cuối: <tspan font-weight="700">30.11.2026</tspan></text>
+				<rect x="70" y="530" width="935" height="59" rx="8" fill="#FFF3E4" fill-opacity=".94"/>
+				<rect x="70" y="530" width="5" height="59" fill="${colors.rust}"/>
+				<text x="98" y="567" font-size="22" font-weight="700">${escapeXml(page.disclaimer)}</text>
 			</g>
 		</svg>
 	`);
@@ -149,10 +150,11 @@ for (const page of pages) {
 	const input = path.join(root, page.source);
 	const output = path.join(outputDir, page.output);
 	const logoImage = await sharp(logoPath)
-		.resize({ width: logo.width, withoutEnlargement: true })
+		.resize({ width: page.softBlend ? 230 : logo.width, withoutEnlargement: true })
 		.png()
 		.toBuffer();
-	const pagePhotoWidth = page.softBlend ? width : photoWidth;
+	const pagePhotoX = page.softBlend ? closurePhotoX : photoX;
+	const pagePhotoWidth = width - pagePhotoX;
 	const photo = await sharp(input)
 		.resize(pagePhotoWidth, height, { fit: 'cover', position: page.position })
 		.jpeg({ quality: 94, mozjpeg: true })
@@ -164,13 +166,13 @@ for (const page of pages) {
 			width,
 			height,
 			channels: 4,
-			background: colors.cream
+			background: page.softBlend ? closurePaper : colors.cream
 		}
 	})
 		.composite([
-			{ input: photo, top: 0, left: page.softBlend ? 0 : photoX },
+			{ input: photo, top: 0, left: pagePhotoX },
 			{ input: overlay, top: 0, left: 0 },
-			{ input: logoImage, top: logo.y, left: logo.x }
+			{ input: logoImage, top: page.softBlend ? 30 : logo.y, left: page.softBlend ? 70 : logo.x }
 		])
 		.jpeg({ quality: 88, mozjpeg: true })
 		.toFile(output);
